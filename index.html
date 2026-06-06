@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Шахматы на Дубовом Столе</title>
+    
+    <!-- Подключаем шрифты -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Стили Chessboard.js -->
+    <link rel="stylesheet" href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css">
+    
+    <style>
+        :root {
+            --wood-dark: #3e2723;
+            --wood-light: #5d4037;
+            --gold: #FFD700;
+            --cream: #FFF8E1;
+            --accent-green: #66BB6A;
+            --board-light: #eecfa1; /* Светлая клетка (клён) */
+            --board-dark: #8d6e63;  /* Темная клетка (орех) */
+        }
+
+        body {
+            font-family: 'Nunito', sans-serif;
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            color: var(--cream);
+            /* Текстура дерева (Дуб) */
+            background: url('https://images.unsplash.com/photo-1542662565-7e4b66b5ad92?q=80&w=2600&auto=format&fit=crop') no-repeat center center fixed;
+            background-size: cover;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* Затемнение фона для лучшей читаемости */
+        .overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            z-index: -1;
+        }
+
+        h1 {
+            font-family: 'Fredoka One', cursive;
+            color: var(--gold);
+            text-shadow: 2px 2px 4px #000;
+            font-size: 3rem;
+            margin: 20px 0;
+            letter-spacing: 2px;
+        }
+
+        /* Контейнеры */
+        .screen {
+            background: rgba(46, 30, 20, 0.85); /* Темное дерево/кожа */
+            backdrop-filter: blur(5px);
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.6);
+            text-align: center;
+            max-width: 600px;
+            width: 90%;
+            border: 2px solid #8d6e63;
+            transition: all 0.5s ease;
+        }
+
+        /* Меню выбора */
+        .selection-title {
+            font-family: 'Fredoka One', cursive;
+            color: var(--gold);
+            font-size: 1.5rem;
+            margin-bottom: 15px;
+            text-shadow: 1px 1px 2px black;
+        }
+
+        .cards-container {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .card-btn {
+            background: rgba(0, 0, 0, 0.3);
+            border: 2px solid #8d6e63;
+            border-radius: 15px;
+            padding: 15px;
+            cursor: pointer;
+            transition: all 0.3s;
+            width: 100px;
+            color: var(--cream);
+        }
+
+        .card-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            transform: translateY(-3px);
+            border-color: var(--gold);
+        }
+
+        .card-btn.selected {
+            border-color: var(--gold);
+            background: rgba(255, 215, 0, 0.15);
+            box-shadow: 0 0 15px rgba(255, 215, 0, 0.3);
+            transform: scale(1.05);
+        }
+
+        .card-icon {
+            font-size: 2.5rem;
+            display: block;
+            margin-bottom: 5px;
+            filter: drop-shadow(0 2px 2px rgba(0,0,0,0.5));
+        }
+
+        /* Главная кнопка */
+        .start-btn {
+            background: linear-gradient(to bottom, #8d6e63, #5d4037);
+            color: var(--gold);
+            border: 2px solid #3e2723;
+            padding: 15px 50px;
+            font-size: 1.5rem;
+            font-family: 'Fredoka One', cursive;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #3e2723, 0 10px 15px rgba(0,0,0,0.4);
+            transition: all 0.1s;
+            margin-top: 25px;
+            width: 100%;
+            text-shadow: 1px 1px 0 #000;
+        }
+
+        .start-btn:active {
+            transform: translateY(6px);
+            box-shadow: 0 0 0 #3e2723, inset 0 2px 5px rgba(0,0,0,0.5);
+        }
+
+        /* Игровой экран */
+        #game-screen {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            max-width: 600px;
+        }
+
+        .opponent-area {
+            display: flex;
+            align-items: center;
+            background: rgba(46, 30, 20, 0.9);
+            padding: 10px 20px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+            width: 90%;
+            justify-content: space-between;
+            border: 1px solid #8d6e63;
+        }
+
+        .avatar-circle {
+            width: 60px;
+            height: 60px;
+            background: #5d4037;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 30px;
+            border: 3px solid var(--gold);
+            box-shadow: 0 3px 10px rgba(0,0,0,0.5);
+        }
+
+        .speech-bubble {
+            background: var(--cream);
+            border: 2px solid #8d6e63;
+            color: #3e2723;
+            padding: 10px 15px;
+            border-radius: 15px;
+            position: relative;
+            font-weight: bold;
+            flex-grow: 1;
+            margin: 0 15px;
+            min-height: 40px;
+            display: flex;
+            align-items: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        .speech-bubble::after {
+            content: '';
+            position: absolute;
+            left: -10px;
+            top: 50%;
+            transform: translateY(-50%);
+            border-width: 10px 10px 10px 0;
+            border-style: solid;
+            border-color: transparent #8d6e63 transparent transparent;
+        }
+
+        /* Доска */
+        #board {
+            width: 100%;
+            max-width: 450px;
+            border: 15px solid #5d4037; /* Рамка под дерево */
+            border-radius: 5px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.8); /* Глубокая тень на столе */
+        }
+
+        /* Переопределение цветов доски */
+        .white-1e1d7 {
+            background-color: var(--board-light);
+            color: #8d6e63;
+        }
+        .black-3c85d {
+            background-color: var(--board-dark);
+            color: #eecfa1;
+        }
+
+        .status-bar {
+            margin-top: 20px;
+            font-family: 'Fredoka One', cursive;
+            color: var(--gold);
+            font-size: 1.2rem;
+            background: rgba(0,0,0,0.5);
+            padding: 10px 20px;
+            border-radius: 10px;
+            border: 1px solid #8d6e63;
+            text-shadow: 1px 1px 2px black;
+        }
+
+        .controls {
+            margin-top: 20px;
+            display: flex;
+            gap: 15px;
+        }
+
+        .control-btn {
+            background: #5d4037;
+            color: var(--cream);
+            border: 2px solid #8d6e63;
+            padding: 10px 20px;
+            border-radius: 10px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+            font-family: 'Nunito', sans-serif;
+        }
+        .control-btn:hover {
+            background: #8d6e63;
+            color: white;
+            border-color: var(--gold);
+        }
+
+        /* Модальное окно */
+        #modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            backdrop-filter: blur(5px);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background: #3e2723;
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            border: 3px solid var(--gold);
+            box-shadow: 0 0 30px rgba(0,0,0,0.8);
+            color: var(--cream);
+        }
+        @keyframes popIn {
+            from { transform: scale(0.5); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .thinking-anim {
+            animation: pulse 1s infinite;
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); box-shadow: 0 0 0 rgba(255, 215, 0, 0); }
+            50% { transform: scale(1.1); box-shadow: 0 0 20px rgba(255, 215, 0, 0.5); }
+            100% { transform: scale(1); box-shadow: 0 0 0 rgba(255, 215, 0, 0); }
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="overlay"></div>
+
+    <h1>♟️ Шахматы ♟️</h1>
+
+    <!-- Меню выбора -->
+    <div id="menu-screen" class="screen">
+        <div class="selection-group">
+            <div class="selection-title">Сложность игры</div>
+            <div class="cards-container" id="difficulty-select">
+                <div class="card-btn selected" onclick="setDifficulty('easy')" id="btn-easy">
+                    <span class="card-icon">👶</span>
+                    <span class="card-label">Легко</span>
+                </div>
+                <div class="card-btn" onclick="setDifficulty('medium')" id="btn-medium">
+                    <span class="card-icon">😐</span>
+                    <span class="card-label">Нормально</span>
+                </div>
+                <div class="card-btn" onclick="setDifficulty('hard')" id="btn-hard">
+                    <span class="card-icon">🤓</span>
+                    <span class="card-label">Сложно</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="selection-group">
+            <div class="selection-title">Твой соперник</div>
+            <div class="cards-container" id="opponent-select">
+                <div class="card-btn selected" onclick="setOpponent('bear')" id="btn-bear">
+                    <span class="card-icon">🐻</span>
+                    <span class="card-label">Мишка</span>
+                </div>
+                <div class="card-btn" onclick="setOpponent('fox')" id="btn-fox">
+                    <span class="card-icon">🦊</span>
+                    <span class="card-label">Лисичка</span>
+                </div>
+                <div class="card-btn" onclick="setOpponent('hedgehog')" id="btn-hedgehog">
+                    <span class="card-icon">🦔</span>
+                    <span class="card-label">Ежик</span>
+                </div>
+            </div>
+        </div>
+
+        <button class="start-btn" onclick="startGame()">НАЧАТЬ ИГРУ</button>
+    </div>
+
+    <!-- Игровой экран -->
+    <div id="game-screen">
+        <div class="opponent-area">
+            <div id="opponent-avatar" class="avatar-circle">🐻</div>
+            <div class="speech-bubble" id="opponent-speech">Привет! Я готов играть!</div>
+        </div>
+
+        <div id="board"></div>
+
+        <div class="status-bar">
+            <span id="status">Твой ход (Белые)</span>
+        </div>
+
+        <div class="controls">
+            <button class="control-btn" onclick="resetGame()">🔄 Заново</button>
+            <button class="control-btn" onclick="showMenu()">🏠 Меню</button>
+        </div>
+    </div>
+
+    <!-- Модальное окно -->
+    <div id="modal">
+        <div class="modal-content">
+            <h2 id="modal-title" style="font-family: 'Fredoka One'; color: var(--gold); font-size: 2rem;">Игра окончена!</h2>
+            <p id="modal-message" style="font-size: 1.2rem; margin: 20px 0;"></p>
+            <button class="start-btn" onclick="closeModal()" style="width: auto; padding: 10px 40px; font-size: 1.2rem;">OK</button>
+        </div>
+    </div>
+
+    <!-- Библиотеки -->
+    <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
+    <script src="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+
+    <script>
+        // --- Конфигурация игры ---
+        let board = null;
+        let game = new Chess();
+        let currentDifficulty = 'easy';
+        let currentOpponent = 'bear';
+        
+        const phrases = {
+            bear: ["Ррр! Хороший ход!", "Я думаю...", "Медведь не боится шахмат!", "Ой, моя лапа ошиблась..."],
+            fox: ["Хитрый ход, да?", "Я вижу тебя насквозь!", "Лисичка запутывает следы...", "Ну ничего, я еще догоню!"],
+            hedgehog: ["Колючий ход!", "Я свернулся в клубок и думаю...", "Не торопи ежика!", "Ай, колко получилось!"]
+        };
+
+        // --- Настройка меню ---
+        function setDifficulty(level) {
+            currentDifficulty = level;
+            document.querySelectorAll('#difficulty-select .card-btn').forEach(b => b.classList.remove('selected'));
+            document.getElementById('btn-' + level).classList.add('selected');
+        }
+
+        function setOpponent(opp) {
+            currentOpponent = opp;
+            document.querySelectorAll('#opponent-select .card-btn').forEach(b => b.classList.remove('selected'));
+            document.getElementById('btn-' + opp).classList.add('selected');
+            
+            updateAvatarPreview();
+        }
+
+        function updateAvatarPreview() {
+            const avatarDiv = document.getElementById('opponent-avatar');
+            let icon = '🐻';
+            if(currentOpponent === 'fox') icon = '🦊';
+            if(currentOpponent === 'hedgehog') icon = '🦔';
+            avatarDiv.innerHTML = icon;
+        }
+
+        setDifficulty('easy');
+        setOpponent('bear');
+
+        function startGame() {
+            document.getElementById('menu-screen').style.display = 'none';
+            document.getElementById('game-screen').style.display = 'flex';
+            initGame();
+        }
+
+        function showMenu() {
+            document.getElementById('game-screen').style.display = 'none';
+            document.getElementById('menu-screen').style.display = 'block';
+            resetGame();
+        }
+
+        function resetGame() {
+            game.reset();
+            board.start();
+            updateStatus();
+            sayPhrase("Давай сыграем еще раз!");
+        }
+
+        function closeModal() {
+            document.getElementById('modal').style.display = 'none';
+        }
+
+        // --- Логика игры ---
+
+        function initGame() {
+            const config = {
+                draggable: true,
+                position: 'start',
+                onDragStart: onDragStart,
+                onDrop: onDrop,
+                onSnapEnd: onSnapEnd,
+                pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png'
+            };
+            board = Chessboard('board', config);
+            updateStatus();
+        }
+
+        function onDragStart(source, piece, position, orientation) {
+            if (game.game_over()) return false;
+            if ((game.turn() === 'w' && piece.search(/^b/) !== -1) ||
+                (game.turn() === 'b' && piece.search(/^w/) !== -1)) {
+                return false;
+            }
+        }
+
+        function onDrop(source, target) {
+            let move = game.move({
+                from: source,
+                to: target,
+                promotion: 'q'
+            });
+
+            if (move === null) {
+                // Эффект ошибки (дрожание)
+                const boardEl = document.getElementById('board');
+                boardEl.style.transform = "translateX(5px)";
+                setTimeout(() => boardEl.style.transform = "translateX(-5px)", 50);
+                setTimeout(() => boardEl.style.transform = "translateX(5px)", 100);
+                setTimeout(() => boardEl.style.transform = "translateX(0)", 150);
+                return 'snapback';
+            }
+
+            updateStatus();
+            
+            if (!game.game_over()) {
+                window.setTimeout(makeComputerMove, 250);
+            }
+        }
+
+        function onSnapEnd() {
+            board.position(game.fen());
+        }
+
+        function updateStatus() {
+            let status = '';
+            let moveColor = (game.turn() === 'w') ? 'Твой ход (Белые)' : 'Думает... (Черные)';
+
+            if (game.in_checkmate()) {
+                status = 'Мат! Победа!';
+                showModal('Победа!', 'Ты выиграл эту партию!');
+                sayPhrase("Ты победил! Поздравляю!");
+            } else if (game.in_draw()) {
+                status = 'Ничья!';
+                showModal('Ничья', 'Победила дружба!');
+                sayPhrase("Ничья... Неплохо сыграно.");
+            } else {
+                status = moveColor;
+                if (game.in_check()) {
+                    status = 'ШАХ! Защищайся!';
+                    sayPhrase("Осторожно! Мне грозит опасность!");
+                }
+            }
+
+            document.getElementById('status').innerText = status;
+        }
+
+        function sayPhrase(text) {
+            if(text) {
+                document.getElementById('opponent-speech').innerText = text;
+            } else {
+                const list = phrases[currentOpponent];
+                const randomPhrase = list[Math.floor(Math.random() * list.length)];
+                document.getElementById('opponent-speech').innerText = randomPhrase;
+            }
+        }
+
+        function showModal(title, msg) {
+            document.getElementById('modal-title').innerText = title;
+            document.getElementById('modal-message').innerText = msg;
+            document.getElementById('modal').style.display = 'flex';
+        }
+
+        // --- Искусственный Интеллект ---
+
+        function makeComputerMove() {
+            const avatar = document.getElementById('opponent-avatar');
+            avatar.classList.add('thinking-anim');
+            sayPhrase(); 
+
+            let bestMove;
+
+            if (currentDifficulty === 'easy') {
+                bestMove = calculateRandomMove();
+            } else if (currentDifficulty === 'medium') {
+                bestMove = calculateMinimaxMove(2);
+            } else {
+                bestMove = calculateMinimaxMove(3);
+            }
+
+            game.move(bestMove);
+            board.position(game.fen());
+            avatar.classList.remove('thinking-anim');
+            updateStatus();
+        }
+
+        function calculateRandomMove() {
+            const possibleMoves = game.moves();
+            if (possibleMoves.length === 0) return;
+            const randomIdx = Math.floor(Math.random() * possibleMoves.length);
+            return possibleMoves[randomIdx];
+        }
+
+        const pieceValues = { p: 10, n: 30, b: 30, r: 50, q: 90, k: 900 };
+
+        function evaluateBoard(gameInstance) {
+            let totalEvaluation = 0;
+            gameInstance.board().forEach(row => {
+                row.forEach(piece => {
+                    if (piece) {
+                        const value = pieceValues[piece.type];
+                        totalEvaluation += (piece.color === 'w' ? value : -value);
+                    }
+                });
+            });
+            return totalEvaluation;
+        }
+
+        function calculateMinimaxMove(depth) {
+            const possibleMoves = game.moves();
+            if (possibleMoves.length === 0) return;
+
+            let bestMove = null;
+            let bestValue = 9999; // Компьютер (черные) хочет минимизировать счет
+
+            for (let i = 0; i < possibleMoves.length; i++) {
+                const move = possibleMoves[i];
+                game.move(move);
+                const boardValue = minimax(depth - 1, -10000, 10000, true); 
+                game.undo();
+
+                if (boardValue < bestValue) {
+                    bestValue = boardValue;
+                    bestMove = move;
+                }
+            }
+            return bestMove || calculateRandomMove();
+        }
+
+        function minimax(depth, alpha, beta, isMaximizingPlayer) {
+            if (depth === 0 || game.game_over()) {
+                return evaluateBoard(game);
+            }
+
+            const possibleMoves = game.moves();
+
+            if (isMaximizingPlayer) { // Белые
+                let bestEval = -9999;
+                for (let i = 0; i < possibleMoves.length; i++) {
+                    game.move(possibleMoves[i]);
+                    bestEval = Math.max(bestEval, minimax(depth - 1, alpha, beta, !isMaximizingPlayer));
+                    game.undo();
+                    alpha = Math.max(alpha, bestEval);
+                    if (beta <= alpha) break;
+                }
+                return bestEval;
+            } else { // Черные
+                let bestEval = 9999;
+                for (let i = 0; i < possibleMoves.length; i++) {
+                    game.move(possibleMoves[i]);
+                    bestEval = Math.min(bestEval, minimax(depth - 1, alpha, beta, !isMaximizingPlayer));
+                    game.undo();
+                    beta = Math.min(beta, bestEval);
+                    if (beta <= alpha) break;
+                }
+                return bestEval;
+            }
+        }
+
+    </script>
+</body>
+</html>
+
